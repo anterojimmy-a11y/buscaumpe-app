@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BuscaUmpe</title>
+  <style>
+    :root {
+      --bg: #edf2f0;
+      --card: #ffffff;
+      --primary: #12855c;
+      --accent: #5c24c7;
+      --text: #192421;
+      --muted: #52615c;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 84px; }
+    header {
+      background: #fff; padding: 14px 16px; border-bottom: 1px solid #dce4e1;
+      position: sticky; top: 0; z-index: 10;
+    }
+    h1 { margin: 0; font-size: 20px; color: #0f593f; }
+    .status { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    main { max-width: 680px; margin: 0 auto; padding: 14px; display: grid; gap: 12px; }
+    .card {
+      background: var(--card); border-radius: 14px; padding: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.06); display: grid; gap: 8px;
+    }
+    .titulo { font-weight: 700; font-size: 16px; }
+    .meta { font-size: 14px; color: var(--primary); font-weight: 600; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    input, select, button {
+      width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #cbd5d1; font-size: 15px;
+    }
+    .row > * { flex: 1 1 140px; }
+    button { border: none; color: #fff; font-weight: 700; cursor: pointer; background: var(--primary); }
+    button.sec { background: #1e6194; }
+    button.roxo { background: var(--accent); }
+    .btn-wa { display: block; text-align: center; text-decoration: none; background: var(--primary); color: #fff; padding: 12px; border-radius: 10px; font-weight: 700; }
+    nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
+      border-top: 1px solid #dce4e1; display: grid; grid-template-columns: repeat(5, 1fr);
+      gap: 4px; padding: 6px;
+    }
+    nav button { padding: 10px 4px; font-size: 12px; background: #edf0f1; color: #222; }
+    nav button.ativa { background: var(--accent); color: #fff; }
+    .oculto { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="topo">BuscaUmpe — Início</h1>
+    <div class="status" id="status">A carregar...</div>
+  </header>
+
+  <main>
+    <section id="sec-inicio" class="grid">
+      <button class="sec" onclick="sincronizar()">Atualizar nuvem</button>
+      <div id="lista-inicio" style="display:grid;gap:12px;margin-top:10px;"></div>
+    </section>
+
+    <section id="sec-explorar" class="oculto">
+      <div class="card">
+        <div class="row">
+          <select id="f-pe"><option value="TODOS">TODOS</option><option value="ESQUERDO">ESQUERDO</option><option value="DIREITO">DIREITO</option></select>
+          <select id="f-tipo"><option value="TODOS">TODOS</option><option value="DOACAO">DOACAO</option><option value="VENDA">VENDA</option></select>
+        </div>
+        <input id="f-tam" type="number" placeholder="Tamanho (ex: 41)" />
+        <button class="roxo" onclick="renderExplorar()">Aplicar filtros</button>
+      </div>
+      <div id="lista-explorar" style="display:grid;gap:12px;margin-top:12px;"></div>
+    </section>
+
+    <section id="sec-anunciar" class="oculto">
+      <form class="card" onsubmit="publicar(event)">
+        <input id="a-titulo" required placeholder="Modelo (ex: Adidas)" />
+        <select id="a-pe"><option value="ESQUERDO">ESQUERDO</option><option value="DIREITO">DIREITO</option></select>
+        <input id="a-tam" type="number" required placeholder="Tamanho (ex: 40)" />
+        <select id="a-tipo"><option value="DOACAO">DOACAO</option><option value="VENDA">VENDA</option></select>
+        <input id="a-preco" type="number" step="0.01" placeholder="Preço em R$ (se venda)" />
+        <input id="a-wa" type="tel" required placeholder="WhatsApp (DDD + número)" />
+        <button type="submit">Publicar anúncio</button>
+      </form>
+    </section>
+
+    <section id="sec-chat" class="oculto">
+      <div class="card">Conversas diretas pelo WhatsApp. Toque em <b>Falar no WhatsApp</b> em qualquer anúncio.</div>
+    </section>
+
+    <section id="sec-conta" class="oculto">
+      <div class="card" id="info-conta"></div>
+    </section>
+  </main>
+
+  <nav>
+    <button id="nav-inicio" class="ativa" onclick="mudarAba('inicio')">Início</button>
+    <button id="nav-explorar" onclick="mudarAba('explorar')">Explorar</button>
+    <button id="nav-anunciar" onclick="mudarAba('anunciar')">+ Anunciar</button>
+    <button id="nav-chat" onclick="mudarAba('chat')">Chat</button>
+    <button id="nav-conta" onclick="mudarAba('conta')">Conta</button>
+  </nav>
+
+  <script>
+    const FIREBASE_URL = "https://buscaumpe-default-rtdb.firebaseio.com";
+    const DEMO = [
+      { titulo: "Tênis Corrida Nike", pe: "ESQUERDO", tamanho: "41", tipo: "DOACAO", preco: 0, cidade: "Manaus - AM", whatsapp: "5592999999999" },
+      { titulo: "Sapato Social Couro", pe: "DIREITO", tamanho: "40", tipo: "VENDA", preco: 45, cidade: "Manaus - AM", whatsapp: "5592988888888" }
+    ];
+    let anuncios = JSON.parse(localStorage.getItem("buscaumpe_cache") || "null") || DEMO;
+
+    const setStatus = (t) => document.getElementById("status").textContent = t;
+
+    function linkWa(item) {
+      let num = String(item.whatsapp || "").replace(/\D/g, "");
+      if (num.length === 10 || num.length === 11) num = "55" + num;
+      const msg = `Olá! Vi seu anúncio no BuscaUmpe: ${item.titulo} (Pé ${item.pe}, tam.${item.tamanho}).`;
+      return `https://wa.me/${num}?text=${encodeURIComponent(msg)}`;
+    }
+
+    function renderLista(elId, itens) {
+      const el = document.getElementById(elId);
+      if (!itens.length) { el.innerHTML = `<div class="card">Nenhum calçado encontrado.</div>`; return; }
+      el.innerHTML = itens.map(a => {
+        const valor = a.tipo === "DOACAO" ? "DOAÇÃO (Grátis)" : `R$ ${Number(a.preco || 0).toFixed(2)}`;
+        return `<div class="card">
+          <div class="titulo">${a.titulo} • Pé ${a.pe} • Tam ${a.tamanho}</div>
+          <div class="meta">${valor} \vert{}${a.cidade || "Manaus - AM"}</div>
+          <a class="btn-wa" target="_blank" rel="noopener" href="${linkWa(a)}">Falar no WhatsApp</a>
+        </div>`;
+      }).join("");
+    }
+
+    function renderExplorar() {
+      const pe = document.getElementById("f-pe").value;
+      const tipo = document.getElementById("f-tipo").value;
+      const tam = document.getElementById("f-tam").value.trim();
+      const filtrados = anuncios.filter(a =>
+        (pe === "TODOS" || a.pe === pe) &&
+        (tipo === "TODOS" || a.tipo === tipo) &&
+        (!tam || String(a.tamanho) === tam)
+      );
+      renderLista("lista-explorar", filtrados);
+    }
+
+    function mudarAba(aba) {
+      const titulos = { inicio: "Início", explorar: "Explorar", anunciar: "Anunciar", chat: "Chat", conta: "Conta" };
+      document.getElementById("topo").textContent = `BuscaUmpe — ${titulos[aba]}`;
+      for (const k of Object.keys(titulos)) {
+        document.getElementById(`sec-${k}`).classList.toggle("oculto", k !== aba); document.getElementById(`nav-${k}`).classList.toggle("ativa", k === aba);
+      }
+      if (aba === "inicio") renderLista("lista-inicio", anuncios);
+      if (aba === "explorar") renderExplorar();
+      if (aba === "conta") {
+        document.getElementById("info-conta").innerHTML =
+          `Cidade padrão: Manaus - AM<br>Anúncios em cache: ${anuncios.length}<br>Nuvem: Firebase RTDB`;
+      }
+    }
+
+    async function sincronizar() {
+      setStatus("A sincronizar com a nuvem...");
+      try {
+        const r = await fetch(`${FIREBASE_URL}/anuncios.json`);
+        const data = await r.json();
+        if (data && typeof data === "object") {
+          anuncios = Object.values(data).filter(x => x && typeof x === "object").reverse();
+          localStorage.setItem("buscaumpe_cache", JSON.stringify(anuncios));
+          setStatus(`Sincronizado (${anuncios.length} anúncios).`); } else { setStatus("Nuvem vazia (a mostrar cache local)."); } } catch { setStatus("Sem rede: a mostrar cache local."); } renderLista("lista-inicio", anuncios); }  async function publicar(e) { e.preventDefault(); const wa = document.getElementById("a-wa").value.replace(/\D/g, ""); const tipo = document.getElementById("a-tipo").value; const novo = { titulo: document.getElementById("a-titulo").value.trim(), pe: document.getElementById("a-pe").value, tamanho: document.getElementById("a-tam").value.trim(), tipo, preco: tipo === "DOACAO" ? 0 : Number((document.getElementById("a-preco").value \vert{}\vert{} "0").replace(",", ".")), cidade: "Manaus - AM", whatsapp: wa }; anuncios.unshift(novo); localStorage.setItem("buscaumpe_cache", JSON.stringify(anuncios)); e.target.reset(); mudarAba("inicio"); setStatus("A publicar na nuvem..."); try { await fetch(`${FIREBASE_URL}/anuncios.json`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(novo)
+        });
+        await sincronizar();
+      } catch {
+        setStatus("Guardado local; falha ao enviar à nuvem.");
+      }
+    }
+
+    renderLista("lista-inicio", anuncios);
+    sincronizar();
+  </script>
+</body>
+</html>
