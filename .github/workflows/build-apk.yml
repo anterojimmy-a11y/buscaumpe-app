@@ -64,11 +64,10 @@ jobs:
             "build-tools;33.0.2"
 
       - name: Build APK
-        env:
-          PATH: ${{ env.PATH }}:~/.local/bin
         run: |
-          which git || (sudo apt-get update && sudo apt-get install -y git)
-          git --version
+          export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$HOME/.local/bin:$PATH"
+          command -v git || (command -v apt-get && sudo apt-get update && sudo apt-get install -y git)
+          git --version || true
           buildozer android debug
 
       - name: Upload APK artifact
