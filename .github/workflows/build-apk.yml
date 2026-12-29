@@ -31,9 +31,9 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v3-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-v4-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-v3-${{ runner.os }}-
+            buildozer-v4-${{ runner.os }}-
 
       - name: Install system dependencies
         run: |
@@ -50,23 +50,29 @@ jobs:
 
       - name: Prepare Android SDK 33 & Build-Tools 33.0.2
         run: |
-          mkdir -p ~/.buildozer/android/platform/android-sdk/cmdline-tools
-          if [ ! -d ~/.buildozer/android/platform/android-sdk/cmdline-tools/latest ]; then
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          if [ ! -d "$SDK_ROOT/cmdline-tools/latest" ]; then
             curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
             unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
-            mv /tmp/cmdtools/cmdline-tools ~/.buildozer/android/platform/android-sdk/cmdline-tools/latest
+            mv /tmp/cmdtools/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
           fi
-          ln -sfn ~/.buildozer/android/platform/android-sdk/cmdline-tools/latest ~/.buildozer/android/platform/android-sdk/tools
-          SDKMANAGER=~/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager
-          yes | "$SDKMANAGER" --sdk_root=~/.buildozer/android/platform/android-sdk --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root=~/.buildozer/android/platform/android-sdk \
+          rm -rf "$SDK_ROOT/tools"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
             "platform-tools" \
             "platforms;android-33" \
             "build-tools;33.0.2"
+          ls -la "$SDK_ROOT/build-tools/33.0.2"
 
       - name: Build APK
         run: |
           export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$HOME/.local/bin:$PATH"
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          export ANDROIDSDK="$SDK_ROOT"
+          export ANDROIDNDK="$HOME/.buildozer/android/platform/android-ndk-r25b"
+          export PATH="$SDK_ROOT/platform-tools:$SDK_ROOT/build-tools/33.0.2:$SDK_ROOT/cmdline-tools/latest/bin:$PATH"
           command -v git || (command -v apt-get && sudo apt-get update && sudo apt-get install -y git)
           git --version || true
           buildozer android debug
