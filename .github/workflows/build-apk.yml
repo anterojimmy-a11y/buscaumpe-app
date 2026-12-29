@@ -1,4 +1,5 @@
 name: Build BuscaUmpe APK
+
 on:
   push:
     branches: [ main ]
@@ -15,34 +16,63 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.10"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
 
       - name: Cache Buildozer & SDK
+        id: cache-buildozer
         uses: actions/cache@v4
         with:
           path: |
             ~/.buildozer
-            ~/.gradle
-          key: buildozer-v2-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+            .buildozer
+          key: buildozer-v3-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          restore-keys: |
+            buildozer-v3-${{ runner.os }}-
 
       - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config \
-            zlib1g-dev libncursesw5-dev cmake libffi-dev libssl-dev
+            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev \
+            lld ccache
 
       - name: Install Buildozer and Cython
         run: |
-          pip install --upgrade pip
-          pip install buildozer cython==0.29.36 virtualenv
+          python -m pip install --upgrade pip wheel setuptools
+          pip install --user --upgrade buildozer "cython<3.0"
+
+      - name: Prepare Android SDK 33 & Build-Tools 33.0.2
+        run: |
+          mkdir -p ~/.buildozer/android/platform/android-sdk/cmdline-tools
+          if [ ! -d ~/.buildozer/android/platform/android-sdk/cmdline-tools/latest ]; then
+            curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
+            unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
+            mv /tmp/cmdtools/cmdline-tools ~/.buildozer/android/platform/android-sdk/cmdline-tools/latest
+          fi
+          SDKMANAGER=~/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager
+          yes | "$SDKMANAGER" --sdk_root=~/.buildozer/android/platform/android-sdk --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root=~/.buildozer/android/platform/android-sdk \
+            "platform-tools" \
+            "platforms;android-33" \
+            "build-tools;33.0.2"
 
       - name: Build APK
+        env:
+          PATH: ${{ env.PATH }}:~/.local/bin
         run: |
           buildozer android debug
 
       - name: Upload APK artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: buscaumpe-apk
           path: bin/*.apk
+          if-no-files-found: ignore
