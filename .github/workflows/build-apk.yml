@@ -31,9 +31,9 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v8-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-v9-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-v8-${{ runner.os }}-
+            buildozer-v9-${{ runner.os }}-
 
       - name: Install system dependencies
         run: |
@@ -71,7 +71,7 @@ jobs:
 
       - name: Build APK
         run: |
-          unset ANDROID_SDK_ROOT ANDROID_NDK_ROOT ANDROID_NDK ANDROID_NDK_HOME ANDROID_NDK_LATEST_HOME ANDROID_HOME
+          unset ANDROID_SDK_ROOT ANDROID_NDK_ROOT ANDROID_NDK ANDROID_NDK_HOME ANDROID_NDK_LATEST_HOME ANDROID_NDK_VERSION ANDROID_HOME
           export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$HOME/.local/bin:$PATH"
           SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
           export ANDROIDSDK="$SDK_ROOT"
@@ -88,7 +88,15 @@ jobs:
             chmod +x "$SDK_ROOT/cmdline-tools/latest/bin/"*
           fi
           rm -rf .buildozer/android/platform/build-arm64-v8a/dists/buscaumpe
+          set +e
           buildozer android debug
+          STATUS=$?
+          set -e
+          if [ $STATUS -ne 0 ]; then
+            echo "=== LAST LOGS ==="
+            find .buildozer ~/.buildozer -name "*.log" -type f 2>/dev/null | head -n 5 | xargs -r tail -n 80
+            exit $STATUS
+          fi
 
       - name: Upload APK artifact
         if: always()
@@ -97,5 +105,3 @@ jobs:
           name: buscaumpe-apk
           path: bin/*.apk
           if-no-files-found: ignore
-
-
