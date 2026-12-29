@@ -31,9 +31,9 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v4-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-v6-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-v4-${{ runner.os }}-
+            buildozer-v6-${{ runner.os }}-
 
       - name: Install system dependencies
         run: |
@@ -52,19 +52,22 @@ jobs:
         run: |
           SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_ROOT/cmdline-tools"
-          if [ ! -d "$SDK_ROOT/cmdline-tools/latest" ]; then
+          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            rm -rf "$SDK_ROOT/cmdline-tools/latest" /tmp/cmdtools /tmp/cmdtools.zip
             curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
             unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
             mv /tmp/cmdtools/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
           fi
           rm -rf "$SDK_ROOT/tools"
-          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
+          mkdir -p "$SDK_ROOT/tools/bin"
+          ln -sfn "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager"
+          ln -sfn "$SDK_ROOT/cmdline-tools/latest/lib" "$SDK_ROOT/tools/lib"
+          chmod +x "$SDK_ROOT/cmdline-tools/latest/bin/"*
+          yes | "$SDK_ROOT/tools/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDK_ROOT/tools/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
             "platform-tools" \
             "platforms;android-33" \
             "build-tools;33.0.2"
-          ls -la "$SDK_ROOT/build-tools/33.0.2"
 
       - name: Build APK
         run: |
@@ -72,9 +75,19 @@ jobs:
           SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
           export ANDROIDSDK="$SDK_ROOT"
           export ANDROIDNDK="$HOME/.buildozer/android/platform/android-ndk-r25b"
-          export PATH="$SDK_ROOT/platform-tools:$SDK_ROOT/build-tools/33.0.2:$SDK_ROOT/cmdline-tools/latest/bin:$PATH"
-          command -v git || (command -v apt-get && sudo apt-get update && sudo apt-get install -y git)
-          git --version || true
+          export PATH="$SDK_ROOT/platform-tools:$SDK_ROOT/build-tools/33.0.2:$SDK_ROOT/tools/bin:$PATH"
+          if [ ! -x "$SDK_ROOT/tools/bin/sdkmanager" ]; then
+            rm -rf "$SDK_ROOT/cmdline-tools/latest" /tmp/cmdtools /tmp/cmdtools.zip
+            curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
+            unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
+            mv /tmp/cmdtools/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+            rm -rf "$SDK_ROOT/tools"
+            mkdir -p "$SDK_ROOT/tools/bin"
+            ln -sfn "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager"
+            ln -sfn "$SDK_ROOT/cmdline-tools/latest/lib" "$SDK_ROOT/tools/lib"
+            chmod +x "$SDK_ROOT/cmdline-tools/latest/bin/"*
+          fi
+          ls -la "$SDK_ROOT/tools/bin/sdkmanager"
           buildozer android debug
 
       - name: Upload APK artifact
