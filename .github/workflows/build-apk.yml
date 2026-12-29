@@ -56,6 +56,7 @@ jobs:
             unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
             mv /tmp/cmdtools/cmdline-tools ~/.buildozer/android/platform/android-sdk/cmdline-tools/latest
           fi
+          ln -sfn ~/.buildozer/android/platform/android-sdk/cmdline-tools/latest ~/.buildozer/android/platform/android-sdk/tools
           SDKMANAGER=~/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager
           yes | "$SDKMANAGER" --sdk_root=~/.buildozer/android/platform/android-sdk --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root=~/.buildozer/android/platform/android-sdk \
