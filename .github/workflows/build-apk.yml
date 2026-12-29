@@ -67,6 +67,8 @@ jobs:
         env:
           PATH: ${{ env.PATH }}:~/.local/bin
         run: |
+          which git || (sudo apt-get update && sudo apt-get install -y git)
+          git --version
           buildozer android debug
 
       - name: Upload APK artifact
